@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Car Marketplace</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#f5f7fb;--card:#ffffff;--muted:#6b7280;--accent:#0f62fe}
+    *{box-sizing:border-box}
+    body{font-family:Inter,Arial,Helvetica,sans-serif;margin:0;background:var(--bg);color:#111}
+    header{padding:28px 20px 6px;text-align:center}
+    h1{margin:0;font-weight:700}
+    .container{max-width:1100px;margin:28px auto;padding:0 20px}
+    .controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px}
+    input[type=text],input[type=number],input[type=url],select{padding:10px 12px;border-radius:8px;border:1px solid #e6e9ee;background:white;min-width:160px}
+    button{background:var(--accent);color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer}
+    button.secondary{background:#111827;color:#fff}
+    .add-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+    .cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:18px}
+    .card{background:var(--card);display:flex;gap:12px;padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.06);align-items:center}
+    .card img{width:180px;height:120px;object-fit:cover;border-radius:8px;flex-shrink:0}
+    .card .meta{flex:1}
+    .card h3{margin:0 0 6px 0}
+    .meta p{margin:4px 0;color:var(--muted)}
+    .badge{display:inline-block;background:#eef2ff;color:#2a3cff;padding:6px 8px;border-radius:999px;font-weight:600;margin-right:8px}
+    footer{padding:20px;text-align:center;color:var(--muted)}
+    @media(max-width:520px){.card{flex-direction:column;align-items:flex-start}.card img{width:100%;height:180px}}
+    /* Floating action button */
+    .fab{position:fixed;right:20px;bottom:28px;z-index:80;display:none}
+    .fab button{background:var(--accent);color:#fff;border:none;padding:14px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(15,38,255,0.18);cursor:pointer;font-weight:700}
+    .form-modal{display:none;position:fixed;inset:0;background:rgba(2,6,23,0.6);z-index:70;align-items:center;justify-content:center;padding:20px}
+    .form-card{max-width:900px;width:100%;background:var(--card);border-radius:10px;padding:18px;box-shadow:0 12px 40px rgba(2,6,23,0.3);overflow:auto;max-height:90vh}
+    .form-grid{display:grid;grid-template-columns:1fr 320px;gap:12px}
+    .form-grid .col-right{padding-left:8px}
+    .form-row{display:flex;gap:8px;flex-wrap:wrap}
+    .form-row input,.form-row select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ee}
+    .small{max-width:140px}
+    .thumb-preview{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .thumb-preview img{width:84px;height:56px;object-fit:cover;border-radius:6px}
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🚗 Car Marketplace</h1>
+    <p style="color:var(--muted);margin-top:8px">Browse, filter, and add car listings with images.</p>
+  </header>
+
+  <!-- FILTERS -->
+  <div class="controls">
+    <input type="text" id="search" placeholder="Search car or model...">
+    <input type="number" id="maxPrice" placeholder="Max Price">
+    <input type="number" id="maxMiles" placeholder="Max Mileage">
+    <button onclick="filterCars()">Search</button>
+    <button class="secondary" onclick="displayCars(cars)">Clear</button>
+  </div>
+
+  <!-- ADD LISTING -->
+  <h3 style="margin-top:6px">Add Car</h3>
+  <div class="add-form">
+    <button onclick="openPostModal()">Create Listing</button>
+  </div>
+  <p style="color:var(--muted);font-size:0.95rem;margin-top:-4px">Upload 3–10 photos, add make, model, year, mileage, clean title status, and your contact email.</p>
+
+  <!-- LISTINGS -->
+  <div id="listings" class="cards-grid"></div>
+</div>
+
+<script>
+// Sample listings use royalty-free/random images from Unsplash (not copying other sites)
+let cars = [
+  {name:"2019 Toyota Camry", price:19000, miles:90000, year:2019, images:["https://source.unsplash.com/900x600/?toyota,camry,car","https://source.unsplash.com/900x600/?toyota,sedan","https://source.unsplash.com/900x600/?camry,interior"]},
+  {name:"2021 Honda Accord", price:24000, miles:60000, year:2021, images:["https://source.unsplash.com/900x600/?honda,accord,car","https://source.unsplash.com/900x600/?honda,sedan","https://source.unsplash.com/900x600/?accord,interior"]},
+  {name:"2020 Ford F-150", price:32000, miles:80000, year:2020, images:["https://source.unsplash.com/900x600/?ford,f150,truck","https://source.unsplash.com/900x600/?f150,exterior","https://source.unsplash.com/900x600/?truck,interior"]},
+  {name:"2018 BMW 3 Series", price:18000, miles:100000, year:2018, images:["https://source.unsplash.com/900x600/?bmw,3series,car","https://source.unsplash.com/900x600/?bmw,interior","https://source.unsplash.com/900x600/?bmw,exterior"]}
+];
+
+function displayCars(list) {
+  const container = document.getElementById("listings");
+  container.innerHTML = "";
+  list.forEach((car, idx) => {
+    const img = (car.images && car.images[0]) || 'https://placehold.co/600x400?text=No+Image';
+    container.innerHTML += `
+      <div class="card" onclick="openListing(${idx})" role="button" aria-label="Open ${car.name} listing">
+        <img src="${img}" alt="${car.name} image" loading="lazy">
+        <div class="meta">
+          <h3>${car.name}</h3>
+          <div style="margin-bottom:8px">
+            <span class="badge">$${car.price.toLocaleString()}</span>
+            <span class="badge">${car.year}</span>
+            <span style="color:var(--muted)">🚗 ${car.miles.toLocaleString()} miles</span>
+          </div>
+          <p style="color:var(--muted);font-size:0.95rem">Click to view photos and full details.</p>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function filterCars() {
+  let search = document.getElementById("search").value.toLowerCase();
+  let maxPrice = document.getElementById("maxPrice").value;
+  let maxMiles = document.getElementById("maxMiles").value;
+
+  let filtered = cars.filter(car =>
+    car.name.toLowerCase().includes(search) &&
+    (maxPrice ? car.price <= maxPrice : true) &&
+    (maxMiles ? car.miles <= maxMiles : true)
+  );
+
+  displayCars(filtered);
+}
+
+// Here is the improved addCar() with input validation.
+function addCar() {
+  let name = document.getElementById("name").value.trim();
+  let price = parseInt(document.getElementById("price").value);
+  let miles = parseInt(document.getElementById("miles").value);
+  let year = parseInt(document.getElementById("year").value);
+  let image = document.getElementById("image").value.trim();
+
+  if (!name || isNaN(price) || isNaN(miles) || isNaN(year)) {
+    alert("Please fill out all required fields correctly.");
+    return;
+  }
+
+  const listing = {name, price, miles, year};
+  if (image) listing.image = image;
+
+  cars.unshift(listing);
+  // clear form
+  document.getElementById("name").value = '';
+  document.getElementById("price").value = '';
+  document.getElementById("miles").value = '';
+  document.getElementById("year").value = '';
+  document.getElementById("image").value = '';
+
+  displayCars(cars);
+}
+
+displayCars(cars);
+</script>
+
+<!-- Detail modal with carousel -->
+<div id="listingModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.6);z-index:60;align-items:center;justify-content:center;padding:28px"> 
+  <div style="max-width:1000px;width:100%;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 20px 50px rgba(2,6,23,0.5)">
+    <div style="display:flex;gap:14px;align-items:flex-start;padding:16px;flex-wrap:wrap">
+      <div style="flex:1;min-width:320px">
+        <div id="carousel" style="position:relative;background:#000;display:flex;align-items:center;justify-content:center">
+          <button id="prevBtn" aria-label="Previous image" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:5;background:rgba(255,255,255,0.85);border:none;border-radius:999px;padding:8px;cursor:pointer">◀</button>
+          <img id="carouselImg" src="" alt="listing photo" style="width:100%;height:520px;object-fit:cover;display:block;max-height:70vh">
+          <button id="nextBtn" aria-label="Next image" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);z-index:5;background:rgba(255,255,255,0.85);border:none;border-radius:999px;padding:8px;cursor:pointer">▶</button>
+        </div>
+        <div id="thumbs" style="display:flex;gap:8px;padding:10px;overflow:auto;background:transparent"></div>
+      </div>
+      <div style="width:360px;min-width:260px;padding:8px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2 id="modalTitle" style="margin:0;font-size:1.15rem"></h2>
+          <button id="closeModal" aria-label="Close" style="background:transparent;border:none;font-size:20px;cursor:pointer">✕</button>
+        </div>
+        <div style="margin-top:10px">
+          <div id="modalBadges"></div>
+          <p id="modalMiles" style="color:var(--muted);margin-top:12px"></p>
+          <p id="modalDescription" style="margin-top:12px;color:#111"></p>
+        </div>
+        <div style="margin-top:18px;display:flex;gap:8px">
+          <button style="flex:1">Contact Seller</button>
+          <button style="flex:1;background:#eef2ff;color:#0f2bff">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Modal / carousel logic
+let currentListingIndex = null;
+let currentImageIndex = 0;
+
+function openListing(index){
+  const car = cars[index];
+  if(!car) return;
+  currentListingIndex = index;
+  currentImageIndex = 0;
+  document.getElementById('modalTitle').textContent = car.name;
+  document.getElementById('modalMiles').textContent = `🚗 ${car.miles.toLocaleString()} miles • $${car.price.toLocaleString()} • ${car.year}`;
+  document.getElementById('modalDescription').textContent = car.description || 'Well maintained — full service history available. Click contact to reach the seller.';
+  // badges
+  const badges = document.getElementById('modalBadges');
+  badges.innerHTML = `<span class="badge">$${car.price.toLocaleString()}</span> <span class="badge">${car.year}</span>`;
+  // images
+  renderCarousel();
+  document.getElementById('listingModal').style.display = 'flex';
+}
+
+function renderCarousel(){
+  const car = cars[currentListingIndex];
+  const imgs = (car.images && car.images.length) ? car.images : [(car.image || 'https://placehold.co/900x600?text=No+Image')];
+  const main = document.getElementById('carouselImg');
+  main.src = imgs[currentImageIndex];
+  // thumbs
+  const thumbs = document.getElementById('thumbs');
+  thumbs.innerHTML = '';
+  imgs.forEach((src, i) => {
+    const t = document.createElement('img');
+    t.src = src;
+    t.style.width = '84px';
+    t.style.height = '56px';
+    t.style.objectFit = 'cover';
+    t.style.borderRadius = '6px';
+    t.style.cursor = 'pointer';
+    t.style.opacity = i===currentImageIndex? '1':'0.7';
+    t.onclick = () => { currentImageIndex = i; renderCarousel(); };
+    thumbs.appendChild(t);
+  });
+}
+
+document.getElementById('prevBtn').addEventListener('click', ()=>{
+  const car = cars[currentListingIndex];
+  const imgs = (car.images && car.images.length) ? car.images : [car.image];
+  currentImageIndex = (currentImageIndex - 1 + imgs.length) % imgs.length;
+  renderCarousel();
+});
+document.getElementById('nextBtn').addEventListener('click', ()=>{
+  const car = cars[currentListingIndex];
+  const imgs = (car.images && car.images.length) ? car.images : [car.image];
+  currentImageIndex = (currentImageIndex + 1) % imgs.length;
+  renderCarousel();
+});
+document.getElementById('closeModal').addEventListener('click', ()=>{
+  document.getElementById('listingModal').style.display = 'none';
+});
+
+// allow close when clicking overlay
+document.getElementById('listingModal').addEventListener('click', (e)=>{
+  if(e.target.id === 'listingModal') document.getElementById('listingModal').style.display = 'none';
+});
+
+// Update addCar to accept comma-separated image URLs
+const originalAddCar = addCar;
+function addCar(){
+  let name = document.getElementById("name").value.trim();
+  let price = parseInt(document.getElementById("price").value);
+  let miles = parseInt(document.getElementById("miles").value);
+  let year = parseInt(document.getElementById("year").value);
+  let imageInput = document.getElementById("image").value.trim();
+
+  if (!name || isNaN(price) || isNaN(miles) || isNaN(year)) {
+    alert("Please fill out all required fields correctly.");
+    return;
+  }
+
+  const listing = {name, price, miles, year};
+  if(imageInput){
+    // support comma-separated URLs
+    listing.images = imageInput.split(',').map(s=>s.trim()).filter(Boolean);
+  }
+
+  cars.unshift(listing);
+  // clear form
+  document.getElementById("name").value = '';
+  document.getElementById("price").value = '';
+  document.getElementById("miles").value = '';
+  document.getElementById("year").value = '';
+  document.getElementById("image").value = '';
+
+  displayCars(cars);
+}
+</script>
+
+  <!-- Floating post button -->
+  <div class="fab" id="fab">
+    <button onclick="openPostModal()">+ List Your Car</button>
+  </div>
+
+  <!-- Post modal -->
+  <div id="postModal" class="form-modal" aria-hidden="true">
+    <div class="form-card" role="dialog" aria-modal="true" aria-labelledby="postTitle">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <h2 id="postTitle">Create a Listing</h2>
+        <button onclick="closePostModal()" style="border:none;background:transparent;font-size:20px;cursor:pointer">✕</button>
+      </div>
+      <div class="form-grid">
+        <div>
+          <div style="margin-bottom:8px;display:flex;gap:8px">
+            <div style="flex:1">
+              <label>Make</label>
+              <input id="postMake" placeholder="Toyota">
+            </div>
+            <div style="flex:1">
+              <label>Model</label>
+              <input id="postModel" placeholder="Camry">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <div style="flex:1"><label>Price</label><input id="postPrice" type="number" placeholder="19000"></div>
+            <div style="width:120px"><label>Year</label><input id="postYear" type="number" class="small" placeholder="2019"></div>
+            <div style="width:140px"><label>Mileage</label><input id="postMiles" type="number" class="small" placeholder="90000"></div>
+          </div>
+          <div style="margin-top:8px">
+            <label>Description</label>
+            <textarea id="postDesc" rows="4" placeholder="Full description, features, service history..."></textarea>
+          </div>
+          <div style="margin-top:8px">
+            <label>Upload Images (3–10 files)</label>
+            <input id="postImageFiles" type="file" accept="image/*" multiple>
+            <div id="postThumbs" class="thumb-preview"></div>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            <div style="flex:1"><label>VIN (optional)</label><input id="postVIN" placeholder="VIN"></div>
+            <div style="flex:1"><label>Location</label><input id="postLocation" placeholder="City, State"></div>
+          </div>
+        </div>
+        <div class="col-right">
+          <h4>Vehicle Details</h4>
+          <div style="margin-top:8px">
+            <label>Transmission</label>
+            <select id="postTrans">
+              <option value="Automatic">Automatic</option>
+              <option value="Manual">Manual</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div style="margin-top:8px">
+            <label>Fuel Type</label>
+            <select id="postFuel">
+              <option>Gasoline</option>
+              <option>Diesel</option>
+              <option>Hybrid</option>
+              <option>Electric</option>
+            </select>
+          </div>
+          <div style="margin-top:8px">
+            <label>Color</label>
+            <input id="postColor" placeholder="Color">
+          </div>
+          <div style="margin-top:8px">
+            <label>Condition</label>
+            <select id="postCondition">
+              <option>Used - Good</option>
+              <option>Used - Fair</option>
+              <option>Used - Excellent</option>
+              <option>New</option>
+            </select>
+          </div>
+          <h4 style="margin-top:12px">Seller Contact</h4>
+          <div style="margin-top:8px"><label>Name</label><input id="postSellerName" placeholder="Your name"></div>
+          <div style="margin-top:8px"><label>Email (required)</label><input id="postSellerEmail" type="email" placeholder="you@example.com" required></div>
+          <div style="margin-top:8px"><label>Phone (optional)</label><input id="postSellerPhone" placeholder="123-456-7890"></div>
+          <div style="margin-top:6px">
+            <label>Clean Title?</label>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <label><input type="radio" name="cleanTitle" value="yes" checked> Yes</label>
+              <label><input type="radio" name="cleanTitle" value="no"> No</label>
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;gap:8px">
+            <button onclick="submitPost()" style="flex:1">Publish Listing</button>
+            <button onclick="closePostModal()" style="flex:1;background:#f3f4f6">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // show FAB on scroll
+  const fab = document.getElementById('fab');
+  window.addEventListener('scroll', ()=>{
+    if(window.scrollY > 200) fab.style.display = 'block'; else fab.style.display = 'none';
+  });
+
+  function openPostModal(){
+    document.getElementById('postModal').style.display = 'flex';
+  }
+  function closePostModal(){
+    document.getElementById('postModal').style.display = 'none';
+  }
+
+  // preview thumbnails for images field
+  // handle file uploads and preview as data URLs
+  let postImageData = [];
+  document.getElementById('postImageFiles').addEventListener('change', async (e)=>{
+    const files = Array.from(e.target.files || []);
+    const thumbs = document.getElementById('postThumbs');
+    thumbs.innerHTML = '';
+    postImageData = [];
+    if(files.length === 0) return;
+    // limit to 10 previews
+    for(const f of files.slice(0,10)){
+      if(!f.type.startsWith('image/')) continue;
+      const data = await fileToDataURL(f);
+      postImageData.push(data);
+      const img = document.createElement('img'); img.src = data; img.alt = 'thumb'; thumbs.appendChild(img);
+    }
+  });
+
+  function fileToDataURL(file){
+    return new Promise((res, rej)=>{
+      const r = new FileReader();
+      r.onload = ()=>res(r.result);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  }
+
+  function submitPost(){
+    const make = document.getElementById('postMake').value.trim();
+    const model = document.getElementById('postModel').value.trim();
+    const price = parseInt(document.getElementById('postPrice').value);
+    const year = parseInt(document.getElementById('postYear').value);
+    const miles = parseInt(document.getElementById('postMiles').value);
+    const sellerEmail = document.getElementById('postSellerEmail').value.trim();
+    const sellerPhone = document.getElementById('postSellerPhone').value.trim();
+
+    if(!make || !model || isNaN(price) || isNaN(year) || isNaN(miles)){
+      alert('Please fill Make, Model, Price, Year and Mileage correctly.');
+      return;
+    }
+
+    // require 3-10 uploaded images
+    if(!postImageData || postImageData.length < 3){
+      alert('Please upload at least 3 images.');
+      return;
+    }
+    if(postImageData.length > 10){
+      alert('Please upload at most 10 images.');
+      return;
+    }
+
+    // require email contact
+    if(!sellerEmail){
+      alert('Please provide your email for contact.');
+      return;
+    }
+
+    const listing = {
+      name: `${year} ${make} ${model}`,
+      make, model, price, year, miles,
+      description: document.getElementById('postDesc').value.trim(),
+      images: postImageData.slice(),
+      vin: document.getElementById('postVIN').value.trim(),
+      location: document.getElementById('postLocation').value.trim(),
+      transmission: document.getElementById('postTrans').value,
+      fuel: document.getElementById('postFuel').value,
+      color: document.getElementById('postColor').value.trim(),
+      condition: document.getElementById('postCondition').value,
+      cleanTitle: document.querySelector('input[name="cleanTitle"]:checked').value,
+      seller: {
+        name: document.getElementById('postSellerName').value.trim(),
+        email: sellerEmail,
+        phone: sellerPhone
+      }
+    };
+    cars.unshift(listing);
+    displayCars(cars);
+    closePostModal();
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  </script>
+
+  </body>
+  </html>
